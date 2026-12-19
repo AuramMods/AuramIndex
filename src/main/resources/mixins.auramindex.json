@@ -54,6 +54,7 @@
     "jei.JeiHistorySessionMixin",
     "jei.JeiRecipeScreenMixin",
     "jei.JeiRecipeSelectionMixin",
+    "jei.JeiCuriosTransferMixin",
     "jei.CreativeTabAccess",
     "jei.CreativeTabEntriesMixin",
     "jei.CreativeTabGenerationMixin",

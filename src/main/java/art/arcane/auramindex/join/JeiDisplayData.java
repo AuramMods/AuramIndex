@@ -3,6 +3,9 @@ package art.arcane.auramindex.join;
 import art.arcane.adapt.client.items.ItemIndex;
 import art.arcane.auramindex.mixin.jei.JeiTradeAccess;
 import art.arcane.auramindex.mixin.jei.JeiFoodAccess;
+import com.buuz135.industrial.block.resourceproduction.tile.MaterialStoneWorkFactoryTile;
+import com.buuz135.industrial.plugin.jei.IndustrialRecipeTypes;
+import com.buuz135.industrial.plugin.jei.category.StoneWorkCategory;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2FloatMap;
 import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
@@ -10,6 +13,7 @@ import jeresources.entry.AbstractVillagerEntry;
 import jeresources.entry.VillagerEntry;
 import jeresources.entry.WanderingTraderEntry;
 import jeresources.registry.VillagerRegistry;
+import mezz.jei.common.Internal;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -28,6 +32,7 @@ public final class JeiDisplayData {
     private static List<ItemStack> items;
     private static List<ItemStack> adaptItems;
     private static List<AbstractVillagerEntry<?>> trades;
+    private static List<StoneWorkCategory.Wrapper> stoneWork;
     private static Object2FloatMap<ItemLike> compost;
     private static Object2FloatMap<ItemLike> original;
     private static final List<JeiFoodAccess> scriptFoods = new ArrayList<>();
@@ -38,6 +43,7 @@ public final class JeiDisplayData {
     public static List<ItemStack> items() { return items; }
     public static List<ItemStack> adaptItems() { return adaptItems; }
     public static List<AbstractVillagerEntry<?>> trades() { return trades; }
+    public static List<StoneWorkCategory.Wrapper> stoneWork() { return stoneWork; }
 
     static void write(FriendlyByteBuf buffer) {
         var foods = BuiltInRegistries.ITEM.stream().filter(item -> item.getFoodProperties() != null)
@@ -52,6 +58,13 @@ public final class JeiDisplayData {
         buffer.writeCollection(items, JeiDisplayData::stack);
         buffer.writeCollection(ItemIndex.instance().stacks(), JeiDisplayData::stack);
         buffer.writeCollection(VillagerRegistry.getInstance().getVillagers(), JeiDisplayData::villager);
+        var actions = List.of(MaterialStoneWorkFactoryTile.ACTION_RECIPES);
+        var factory = Internal.getJeiRuntime().getRecipeManager().createRecipeLookup(IndustrialRecipeTypes.STONE_WORK);
+        buffer.writeCollection(factory.includeHidden().get().toList(), (output, recipe) -> {
+            stack(output, recipe.getInput());
+            output.writeCollection(recipe.getModes(), (data, mode) -> data.writeVarInt(actions.indexOf(mode)));
+            stack(output, recipe.getOutput());
+        });
         var entries = ComposterBlock.COMPOSTABLES.object2FloatEntrySet().stream()
                 .sorted(Comparator.comparing(entry -> BuiltInRegistries.ITEM.getKey(entry.getKey().asItem()))).toList();
         buffer.writeCollection(entries, (output, entry) -> {
@@ -75,6 +88,8 @@ public final class JeiDisplayData {
         items = buffer.readList(JeiDisplayData::stack);
         adaptItems = buffer.readList(JeiDisplayData::stack);
         trades = buffer.readList(JeiDisplayData::villager);
+        stoneWork = buffer.readList(input -> new StoneWorkCategory.Wrapper(stack(input),
+                input.readList(data -> MaterialStoneWorkFactoryTile.ACTION_RECIPES[data.readVarInt()]), stack(input)));
         compost = new Object2FloatOpenHashMap<>();
         int size = buffer.readVarInt();
         for (int index = 0; index < size; index++) compost.put(buffer.readById(BuiltInRegistries.ITEM), buffer.readFloat());
@@ -94,6 +109,7 @@ public final class JeiDisplayData {
         }
         original = compost = null;
         trades = null;
+        stoneWork = null;
         items = null;
         adaptItems = null;
     }

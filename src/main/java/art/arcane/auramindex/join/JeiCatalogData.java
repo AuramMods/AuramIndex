@@ -48,7 +48,7 @@ import java.util.UUID;
 import java.util.zip.GZIPOutputStream;
 
 public final class JeiCatalogData {
-    private static final int FORMAT = 0x414a4307;
+    private static final int FORMAT = 0x414a4308;
     private static boolean exported;
 
     private JeiCatalogData() { }
