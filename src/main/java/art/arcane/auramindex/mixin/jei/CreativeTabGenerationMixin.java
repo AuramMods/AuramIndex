@@ -3,7 +3,6 @@ package art.arcane.auramindex.mixin.jei;
 import art.arcane.auramindex.client.jei.CreativeCategoryContents;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.CreativeModeTab;
@@ -32,9 +31,8 @@ abstract class CreativeTabGenerationMixin {
     @WrapOperation(method = "buildAllTabContents", at = @At(value = "INVOKE", ordinal = 0,
             target = "Ljava/util/stream/Stream;forEach(Ljava/util/function/Consumer;)V", remap = false))
     private static void auram$buildCategories(Stream<CreativeModeTab> stream, Consumer<CreativeModeTab> build,
-                                               Operation<Void> original,
-                                               @Local(argsOnly = true) CreativeModeTab.ItemDisplayParameters params) {
-        Consumer<CreativeModeTab> shared = tab -> CreativeCategoryContents.inventory(tab, params, build);
+                                               Operation<Void> original) {
+        Consumer<CreativeModeTab> shared = tab -> CreativeCategoryContents.inventory(tab, () -> build.accept(tab));
         original.call(stream, shared);
     }
 }

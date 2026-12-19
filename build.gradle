@@ -20,6 +20,13 @@ mixin {
 
 repositories {
     ivy {
+        name = 'AuramCatalogPlugins'
+        url = 'https://raw.githubusercontent.com/AuramMods/Auram/c34db654875c8bccc9adb69883b5b3785306102d/minecraft/mods'
+        patternLayout { artifact '[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeGroup 'auram.plugins' }
+    }
+    ivy {
         name = 'AuramInterface'
         url = 'https://github.com/AuramMods/AuramInterface/releases/download'
         patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
@@ -45,6 +52,15 @@ repositories {
     mavenCentral()
 }
 
+configurations { pluginContainers }
+
+def pluginLibraries = tasks.register('extractPluginLibraries', Sync) {
+    from { configurations.pluginContainers.collect { zipTree(it) } }
+    include 'META-INF/jarjar/NeoBackports-*.jar', 'META-INF/jarjar/codeclib-*.jar', 'META-INF/jarjar/thermal_core-*.jar'
+    include 'META-INF/jarjar/tiny-multiblock-lib-*.jar'
+    into layout.buildDirectory.dir('plugin-libraries')
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation(fg.deobf("auram.releases:AuramInterface:${interface_version}") { transitive = false })
@@ -55,6 +71,24 @@ dependencies {
     }
 
     compileOnly(fg.deobf('maven.modrinth:industrial-foregoing:4dYJmLsJ') { transitive = false })
+    ['TConstruct:1.20.1-3.11.2.166', 'Mantle:1.20.1-1.11.97', 'JustEnoughAdvancements:1.20.1-5.0.1',
+     'LibX:1.20.1-5.0.12', 'Placebo:1.20.1-8.6.3', 'thaumaturge:1.1.28', 'ProjectE:1.20.1-PE1.0.1',
+     'createbigcannons:5.10.2+mc.1.20.1-forge', 'aether:1.20.1-1.5.2-neoforge',
+     'ImmersiveEngineering:1.20.1-10.2.0-183', 'JustEnoughResources:1.20.1-1.4.0.247'].each { plugin ->
+        compileOnly(fg.deobf("auram.plugins:${plugin}") { transitive = false })
+    }
+    compileOnly 'auram.plugins:JEI Ores:1.20.1-1.0.1'
+    compileOnly 'auram.plugins:AuramAdapt:3.0.14'
+    compileOnly 'auram.plugins:ItemStages-Forge:1.20.1-8.0.3'
+    compileOnly 'auram.plugins:ftb-xmod-compat-forge:2.1.3'
+    compileOnly 'auram.plugins:ExtendedCrafting:1.20.1-6.0.10'
+    compileOnly 'auram.plugins:Cucumber:1.20.1-7.0.16'
+    compileOnly 'auram.plugins:starcatcher:3.3.10-FORGE-1.20.1'
+    pluginContainers 'auram.plugins:starcatcher:3.3.10-FORGE-1.20.1'
+    compileOnly 'auram.plugins:MekanismGenerators:1.20.1-10.4.16.80'
+    pluginContainers 'auram.plugins:thermal_foundation:1.20.1-11.0.6.70'
+    pluginContainers 'auram.plugins:arsmagicalegacy:1.20.1-1.5.0'
+    compileOnly files(pluginLibraries).asFileTree.matching { include '**/*.jar' }
     compileOnly(fg.deobf('maven.modrinth:titanium:8krhHkrZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:create:8amzvn9x') { transitive = false })
     compileOnly(fg.deobf('net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91') { transitive = false })

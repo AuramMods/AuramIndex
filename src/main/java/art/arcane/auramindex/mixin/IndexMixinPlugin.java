@@ -13,7 +13,7 @@ public final class IndexMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String optionalTarget = switch (mixinClassName) {
-            case "art.arcane.auramindex.mixin.jei.JeiStaticItemHintMixin" -> "mezz.jei.common.util.SafeIngredientUtil";
+            case "art.arcane.auramindex.mixin.jei.JeiTradeAccess" -> "jeresources.collection.TradeList$Trade";
             case "art.arcane.auramindex.mixin.jei.ModernFixSearchRevisionMixin" ->
                     "org.embeddedt.modernfix.searchtree.JEIBackedSearchTree";
             case "art.arcane.auramindex.mixin.ftbquests.ServerQuestDefinitionsMixin" ->
@@ -27,7 +27,8 @@ public final class IndexMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.auramindex.mixin.mekanism.JeiReplicatorRecipeMixin",
                     "art.arcane.auramindex.mixin.psychedelicraft.JeiFluidFocusMixin" ->
                     "mezz.jei.api.gui.builder.IRecipeLayoutBuilder";
-            default -> null;
+            default -> mixinClassName.startsWith("art.arcane.auramindex.mixin.jei.")
+                    ? "mezz.jei.api.runtime.IJeiRuntime" : null;
         };
         if (optionalTarget == null) return true;
         try {

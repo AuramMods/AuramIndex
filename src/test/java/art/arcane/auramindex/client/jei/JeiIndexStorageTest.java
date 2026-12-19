@@ -4,15 +4,12 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.DigestOutputStream;
-import java.security.MessageDigest;
-import java.util.List;
-import java.util.Random;
+import java.nio.file.attribute.FileTime;
+import java.util.Arrays;
 import java.util.zip.GZIPOutputStream;
 
 import static org.junit.Assert.*;
@@ -20,79 +17,53 @@ import static org.junit.Assert.*;
 public class JeiIndexStorageTest {
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
-    @Test
-    public void exactLimitStaysOneGzipAndFirstExtraByteIsSplit() throws Exception {
-        Path target = temp.newFolder().toPath().resolve("index.gz");
-        Path gzip = temp.newFile().toPath();
-        try (var output = new GZIPOutputStream(Files.newOutputStream(gzip))) {
-            output.write(42);
+    private Path catalog() throws IOException {
+        Path directory = temp.newFolder().toPath();
+        Files.writeString(directory.resolve("manifest.json"), "{\"version\":2133,\"parts\":2}");
+        var output = new ByteArrayOutputStream();
+        try (var gzip = new GZIPOutputStream(output)) {
+            gzip.write(new byte[65536]);
         }
-        // Trailing zero padding keeps this a readable gzip at an exact compressed length.
-        try (var padded = new RandomAccessFile(gzip.toFile(), "rw")) {
-            padded.setLength(JeiIndexStorage.PART_BYTES);
-            JeiIndexStorage.publish(target, gzip);
-            assertEquals(-1L, Files.mismatch(gzip, target));
-            padded.setLength(JeiIndexStorage.PART_BYTES + 1L);
-            JeiIndexStorage.publish(target, gzip);
-        }
-        Path dir = parts(target);
-        assertEquals(JeiIndexStorage.PART_BYTES, Files.size(dir.resolve("0.part")));
-        assertEquals(1, Files.size(dir.resolve("1.part")));
-        try (var decoded = JeiIndexStorage.open(target)) {
-            assertEquals(42, decoded.read());
-        }
-        Files.write(dir.resolve("1.part"), new byte[0]);
-        assertThrows(IOException.class, () -> JeiIndexStorage.open(target));
-        Files.delete(dir.resolve("1.part"));
-        assertThrows(IOException.class, () -> JeiIndexStorage.open(target));
-        try (var output = new GZIPOutputStream(Files.newOutputStream(gzip))) {
-            output.write(7);
-        }
-        JeiIndexStorage.publish(target, gzip);
-        assertFalse(Files.exists(dir));
-        assertEquals(-1L, Files.mismatch(gzip, target));
+        byte[] bytes = output.toByteArray();
+        Files.write(directory.resolve("0.part"), Arrays.copyOf(bytes, 13));
+        Files.write(directory.resolve("1.part"), Arrays.copyOfRange(bytes, 13, bytes.length));
+        return directory;
     }
 
-    @Test
-    public void legacyOver100MiBRoundTripsAcrossReplacement() throws Exception {
-        Path target = temp.newFolder().toPath().resolve("index.gz");
-        MessageDigest expected = MessageDigest.getInstance("SHA-256");
-        try (var gzip = new GZIPOutputStream(Files.newOutputStream(target), 65536);
-             var data = new DigestOutputStream(gzip, expected)) {
-            var random = new Random(42);
-            byte[] block = new byte[1024 * 1024];
-            for (int i = 0; i < 101; i++) {
-                random.nextBytes(block);
-                data.write(block);
+    @Test public void versionComesOnlyFromPackAndReadsNeverWrite() throws IOException {
+        Path directory = catalog();
+        var original = FileTime.fromMillis(1000000000L);
+        for (String file : new String[]{"0.part", "1.part", "manifest.json"}) {
+            Files.setLastModifiedTime(directory.resolve(file), original);
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var manifest = JeiIndexStorage.read(directory);
+            assertEquals(2133L, manifest.version());
+            try (var input = manifest.open(directory)) {
+                assertArrayEquals(new byte[65536], input.readAllBytes());
             }
         }
-        assertTrue(Files.size(target) > 100L * 1024 * 1024);
-        try (var reader = JeiIndexStorage.open(target)) {
-            assertTrue(Files.size(target) < 1024);
-            Path directory = parts(target);
-            try (var stream = Files.list(directory)) {
-                List<Path> files = stream.toList();
-                assertEquals(11, files.size());
-                for (Path part : files) assertTrue(Files.size(part) <= JeiIndexStorage.PART_BYTES);
-            }
-            // A reader may still be streaming the previous generation when a replacement is published.
-            Path replacement = temp.newFile().toPath();
-            try (var output = new GZIPOutputStream(Files.newOutputStream(replacement))) {
-                output.write(123);
-            }
-            JeiIndexStorage.publish(target, replacement);
-            var actual = MessageDigest.getInstance("SHA-256");
-            assertEquals(101L * 1024 * 1024, reader.transferTo(new DigestOutputStream(OutputStream.nullOutputStream(), actual)));
-            assertArrayEquals(expected.digest(), actual.digest());
+        try (var files = Files.list(directory)) {
+            var paths = files.toList();
+            assertEquals(3, paths.size());
+            for (var path : paths) assertEquals(original, Files.getLastModifiedTime(path));
         }
-        try (var current = JeiIndexStorage.open(target)) {
-            assertEquals(123, current.read());
-        }
+        Files.writeString(directory.resolve("manifest.json"), "{\"version\":3000,\"parts\":2}");
+        assertEquals(3000L, JeiIndexStorage.read(directory).version());
     }
 
-    private static Path parts(Path target) throws IOException {
-        try (var entries = Files.list(target.getParent())) {
-            return entries.filter(Files::isDirectory).findFirst().orElseThrow();
-        }
+    @Test public void missingOrTruncatedPartsFailDuringRead() throws IOException {
+        Path directory = catalog();
+        var manifest = JeiIndexStorage.read(directory);
+        Path last = directory.resolve("1.part");
+        byte[] bytes = Files.readAllBytes(last);
+        Files.write(last, Arrays.copyOf(bytes, bytes.length - 1));
+        assertThrows(IOException.class, () -> {
+            try (var input = manifest.open(directory)) { input.readAllBytes(); }
+        });
+        Files.delete(last);
+        assertThrows(IOException.class, () -> manifest.open(directory));
+        Files.delete(directory.resolve("manifest.json"));
+        assertThrows(IOException.class, () -> JeiIndexStorage.read(directory));
     }
 }

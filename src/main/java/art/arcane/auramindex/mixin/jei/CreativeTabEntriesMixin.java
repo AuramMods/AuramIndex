@@ -14,7 +14,6 @@ abstract class CreativeTabEntriesMixin {
     private static void auram$shareEntries(CreativeModeTab tab, ResourceKey<CreativeModeTab> key,
             CreativeModeTab.DisplayItemsGenerator generator, CreativeModeTab.ItemDisplayParameters params,
             CreativeModeTab.Output output, Operation<Void> original) {
-        CreativeCategoryContents.populate(tab, generator, params, output,
-                (base, destination) -> original.call(tab, key, base, params, destination));
+        original.call(tab, key, CreativeCategoryContents.generator(tab, generator, params), params, output);
     }
 }

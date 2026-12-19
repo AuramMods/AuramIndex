@@ -2,9 +2,6 @@ package art.arcane.auramindex.join;
 
 import art.arcane.auramindex.AuramIndex;
 import art.arcane.auramindex.client.jei.StaticCreativeCategories;
-import art.arcane.auramindex.client.jei.JeiSearchCatalog;
-import art.arcane.auramindex.client.jei.PreparedJeiPlugins;
-import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.api.distmarker.Dist;
@@ -21,25 +18,14 @@ public final class JoinSnapshotClientSetup {
 
     @SubscribeEvent
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
-            StaticCreativeCategories.resourcesChanged();
-            if (ModList.get().isLoaded("jei")) {
-                JeiSearchCatalog.invalidate();
-                PreparedJeiPlugins.invalidate();
-            }
-        });
-    }
-
-    @SubscribeEvent
-    public static void loadingComplete(FMLLoadCompleteEvent event) {
-        if (ModList.get().isLoaded("jei")) event.enqueueWork(PreparedJeiPlugins::prepare);
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> StaticCreativeCategories.resourcesChanged());
     }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(JoinSnapshots::loadClientSnapshot);
-        if (ModList.get().isLoaded("jei")) {
-            MinecraftForge.EVENT_BUS.register(JeiSearchCatalog.class);
+        if (ModList.get().isLoaded("jei") && System.getProperty("auram.jei.export") != null) {
+            MinecraftForge.EVENT_BUS.addListener(JeiCatalogData::export);
         }
         if (ModList.get().isLoaded("ftbquests")) {
             MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent tick) -> {

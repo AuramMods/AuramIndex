@@ -78,7 +78,7 @@ public final class QuestDefinitionClient {
 
     private record Prepared(byte[] digest, ClientQuestFile file, TypeIds types) {}
 
-    private record TypeIds(Map<TaskType, Integer> tasks, Map<RewardType, Integer> rewards) {
+    record TypeIds(Map<TaskType, Integer> tasks, Map<RewardType, Integer> rewards) {
         static TypeIds capture() {
             Map<TaskType, Integer> tasks = new IdentityHashMap<>();
             TaskTypes.TYPES.values().forEach(type -> tasks.put(type, type.internalId));
