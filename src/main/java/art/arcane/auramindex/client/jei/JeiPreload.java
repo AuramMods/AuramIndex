@@ -44,7 +44,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class JeiPreload {
-    private static volatile Runnable registration;
+    private static volatile Runnable jeiStarter;
     private static volatile Thread registering;
     private static ClientPacketListener context;
     private static boolean ready;
@@ -52,7 +52,7 @@ public final class JeiPreload {
     private JeiPreload() { }
 
     public static void register(Runnable starter) {
-        registration = starter;
+        jeiStarter = starter;
     }
 
     public static ClientPacketListener connection() {
@@ -68,9 +68,8 @@ public final class JeiPreload {
     }
 
     public static void start(Minecraft client) {
-        Runnable starter = registration;
-        if (starter == null || System.getProperty("auram.jei.export") != null) return;
-        registration = null;
+        Runnable starter = jeiStarter;
+        if (ready || starter == null || System.getProperty("auram.jei.export") != null) return;
         var directory = FMLPaths.CONFIGDIR.get().resolve("auram/jei");
         long start = System.nanoTime();
         try {
@@ -93,8 +92,8 @@ public final class JeiPreload {
     }
 
     public static void registerForExport() {
-        registration.run();
-        registration = null;
+        jeiStarter.run();
+        jeiStarter = null;
     }
 
     private static void enableItemCapabilities(List<Runnable> restore) throws IOException {

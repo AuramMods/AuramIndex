@@ -49,6 +49,7 @@
     "jei.CoFHRecipeMixin",
     "jei.CoFHBlockIngredientMixin",
     "jei.JeiFilterMixin",
+    "jei.JeiSearchFieldMixin",
     "jei.ModernFixSearchRevisionMixin",
     "jei.JeiBookmarkSessionMixin",
     "jei.JeiHistorySessionMixin",
